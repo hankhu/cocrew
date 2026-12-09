@@ -1,0 +1,36 @@
+services:
+  cocrew:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: cocrew-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://cocrew:cocrew_secret@db:5432/cocrew
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production-32bytes-min}
+      - MAX_AGENT_HOPS=8
+      - STATIC_DIR=/app/static
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    container_name: cocrew-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=cocrew
+      - POSTGRES_PASSWORD=cocrew_secret
+      - POSTGRES_DB=cocrew
+    volumes:
+      - cocrew_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cocrew"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  cocrew_pgdata:
