@@ -302,4 +302,6 @@ class MCPBearerAuthMiddleware:
 
 
 def create_mcp_asgi_app() -> ASGIApp:
-    return MCPBearerAuthMiddleware(mcp.sse_app(mount_path="/mcp"))
+    # FastAPI app.mount("/mcp", ...) sets scope["root_path"] = "/mcp",
+    # and SseServerTransport prepends root_path to message_path automatically.
+    return MCPBearerAuthMiddleware(mcp.sse_app(mount_path="/"))

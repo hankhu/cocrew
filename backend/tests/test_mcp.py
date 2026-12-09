@@ -1,6 +1,8 @@
 import asyncio
 
 import httpx
+from mcp import ClientSession
+from mcp.client.sse import sse_client
 from mcp.server.fastmcp import FastMCP
 
 from cocrew.core import database as db_module
@@ -56,6 +58,26 @@ async def test_mcp_sse_auth_and_endpoint_handshake(client: httpx.AsyncClient):
         joined = "\n".join(lines)
         assert "event: endpoint" in joined
         assert "/mcp/messages/" in joined
+        assert "/mcp/mcp/messages/" not in joined
+
+    # Verify full MCP ClientSession initialize() + list_tools() over /mcp/sse
+    base = str(client.base_url).rstrip("/")
+    async with sse_client(
+        f"{base}/mcp/sse",
+        headers={"Authorization": f"Bearer {agent_token}"},
+    ) as (read, write):
+        async with ClientSession(read, write) as session:
+            init_res = await session.initialize()
+            assert init_res.serverInfo.name == "CoCrew"
+            tools_res = await session.list_tools()
+            tool_names = {t.name for t in tools_res.tools}
+            assert tool_names == {
+                "list_team_members",
+                "read_channel_history",
+                "send_message",
+                "ask_human",
+                "blackboard_rw",
+            }
 
 
 async def test_mcp_all_five_tools(client: httpx.AsyncClient):
