@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cocrew"
-version = "0.1.2"
+version = "0.1.3"
 description = "CoCrew - Real-time communication and orchestration hub for Human-Agent hybrid teams"
 readme = "README.md"
 license = "Apache-2.0"

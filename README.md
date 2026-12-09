@@ -27,6 +27,10 @@
 pip install cocrew
 # or run directly with uvx
 uvx cocrew --host 0.0.0.0 --port 8000
+
+# Print or export the bundled cocrew-worker Agent Skill
+uvx cocrew --print-skill
+uvx cocrew --export-skill ~/.gemini/config/skills
 ```
 
 ### Local Development (`uv` + Vite)

@@ -154,3 +154,18 @@ async def test_mcp_all_five_tools(client: httpx.AsyncClient):
         assert "message_id" in ask_res
     finally:
         current_mcp_member_id.reset(ctx_token)
+
+
+def test_bundled_skill_and_cli_export(tmp_path, monkeypatch):
+    import sys
+
+    from cocrew import cli
+
+    assert cli.SKILL_FILE.is_file()
+    assert "name: cocrew-worker" in cli.SKILL_FILE.read_text(encoding="utf-8")
+
+    monkeypatch.setattr(sys, "argv", ["cocrew", "--export-skill", str(tmp_path)])
+    cli.main()
+    exported = tmp_path / "cocrew-worker" / "SKILL.md"
+    assert exported.is_file()
+    assert exported.read_text(encoding="utf-8") == cli.SKILL_FILE.read_text(encoding="utf-8")

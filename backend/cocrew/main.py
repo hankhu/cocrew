@@ -16,7 +16,7 @@ def _pkg_version() -> str:
     try:
         return version("cocrew")
     except PackageNotFoundError:
-        return "0.1.2"
+        return "0.1.3"
 
 
 @asynccontextmanager
