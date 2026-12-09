@@ -29,6 +29,18 @@ mcp = FastMCP(
 )
 
 
+def _parse_optional_uuid(raw: str | None, field_name: str) -> uuid.UUID | None:
+    if raw is None:
+        return None
+    cleaned = raw.strip()
+    if not cleaned or cleaned.lower() in ("null", "none"):
+        return None
+    try:
+        return uuid.UUID(cleaned)
+    except ValueError as exc:
+        raise ValueError(f"Invalid {field_name} UUID: '{raw}'") from exc
+
+
 async def _get_calling_member() -> Member:
     member_id = current_mcp_member_id.get()
     if member_id is None:
@@ -79,7 +91,7 @@ async def read_channel_history(
 ) -> list[dict[str, Any]]:
     """Read recent messages including content_text, artifact_json, and approval_state."""
     clamped_limit = max(1, min(limit, 100))
-    parsed_thread_id: uuid.UUID | None = uuid.UUID(thread_id) if thread_id else None
+    parsed_thread_id = _parse_optional_uuid(thread_id, "thread_id")
 
     async with db_module.async_session_factory() as db:
         channel = await resolve_channel(db, channel_slug)
@@ -123,7 +135,7 @@ async def send_message(
 ) -> dict[str, Any]:
     """Post a dual-payload message (Markdown + optional JSON artifact) and trigger mentioned teammates."""
     caller = await _get_calling_member()
-    parsed_thread_id: uuid.UUID | None = uuid.UUID(thread_id) if thread_id else None
+    parsed_thread_id = _parse_optional_uuid(thread_id, "thread_id")
 
     async with db_module.async_session_factory() as db:
         sender = await db.scalar(select(Member).where(Member.id == caller.id))

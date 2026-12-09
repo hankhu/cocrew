@@ -332,3 +332,22 @@ async def test_hitl_ask_human_resolve_and_replay(client: httpx.AsyncClient):
     assert replayed.status_code == 200
     assert replayed.json()["hop_count"] == 0
     assert replayed.json()["artifact_json"] == {"threshold": 0.9}
+
+
+async def test_query_token_restricted_to_sse_and_api_404_json(client: httpx.AsyncClient):
+    ctx = await _setup_workspace(client)
+
+    # Query ?token= must NOT authenticate regular REST endpoints
+    rest_query = await client.get(f"/api/v1/members?token={ctx['human_jwt']}")
+    assert rest_query.status_code == 401
+
+    # Query ?token= MUST authenticate SSE /api/v1/events/stream (for browser EventSource)
+    async with client.stream(
+        "GET", f"/api/v1/events/stream?token={ctx['human_jwt']}"
+    ) as sse_resp:
+        assert sse_resp.status_code == 200
+
+    # Unknown /api/* routes must return JSON 404 even when frontend/dist exists
+    not_found = await client.get("/api/v1/does-not-exist")
+    assert not_found.status_code == 404
+    assert "application/json" in not_found.headers.get("content-type", "")

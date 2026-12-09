@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
+from importlib.metadata import PackageNotFoundError, version
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -9,6 +10,13 @@ from cocrew.api import auth, blackboard, channels, events, members, messages
 from cocrew.core.config import settings
 from cocrew.core.database import init_db
 from cocrew.mcp_server.server import create_mcp_asgi_app
+
+
+def _pkg_version() -> str:
+    try:
+        return version("cocrew")
+    except PackageNotFoundError:
+        return "0.1.2"
 
 
 @asynccontextmanager
@@ -21,19 +29,20 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="CoCrew",
         description="Real-time communication and orchestration hub for Human-Agent hybrid teams",
-        version="0.1.0",
+        version=_pkg_version(),
         lifespan=lifespan,
     )
 
+    wildcard_cors = settings.cors_origins.strip() == "*"
     origins = (
         ["*"]
-        if settings.cors_origins.strip() == "*"
+        if wildcard_cors
         else [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
     )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
-        allow_credentials=True,
+        allow_credentials=not wildcard_cors,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -59,6 +68,8 @@ def create_app() -> FastAPI:
 
         @app.get("/{full_path:path}", include_in_schema=False)
         async def spa_fallback(full_path: str):
+            if full_path in ("api", "mcp") or full_path.startswith(("api/", "mcp/")):
+                raise HTTPException(status_code=404, detail="Not Found")
             candidate = (static_dir / full_path).resolve()
             if (
                 full_path

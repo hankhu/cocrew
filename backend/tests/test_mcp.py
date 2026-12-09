@@ -122,7 +122,7 @@ async def test_mcp_all_five_tools(client: httpx.AsyncClient):
         assert sent["msg_type"] == "artifact"
         assert sent["hop_count"] == 1
 
-        history = await read_channel_history("general", limit=10)
+        history = await read_channel_history("general", limit=10, thread_id="null")
         assert len(history) == 1
         assert history[0]["artifact_json"] == {"file": "parser.py", "line": 42}
 

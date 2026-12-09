@@ -4,7 +4,7 @@ import json
 from fastapi import APIRouter, Depends, Request
 from sse_starlette.sse import EventSourceResponse
 
-from cocrew.core.auth import get_current_member
+from cocrew.core.auth import get_stream_member
 from cocrew.core.events import event_bus
 from cocrew.models.db import Member
 
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 @router.get("/stream")
 async def event_stream(
     request: Request,
-    current_member: Member = Depends(get_current_member),
+    current_member: Member = Depends(get_stream_member),
 ):
     subscriber = event_bus.subscribe(current_member)
 

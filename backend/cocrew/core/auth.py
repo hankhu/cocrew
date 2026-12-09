@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import Depends, HTTPException, Query, Request, status
+from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,18 +82,9 @@ async def authenticate_token(db: AsyncSession, token: str) -> Member | None:
     return await db.scalar(select(Member).where(Member.id == member_id))
 
 
-async def get_current_member(
-    request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    token: str | None = Query(default=None),
-    db: AsyncSession = Depends(get_db),
+async def _resolve_member_or_401(
+    db: AsyncSession, raw_token: str | None
 ) -> Member:
-    raw_token: str | None = None
-    if credentials and credentials.scheme.lower() == "bearer":
-        raw_token = credentials.credentials
-    elif token:
-        raw_token = token
-
     if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -109,6 +100,32 @@ async def get_current_member(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return member
+
+
+async def get_current_member(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> Member:
+    raw_token = (
+        credentials.credentials
+        if credentials and credentials.scheme.lower() == "bearer"
+        else None
+    )
+    return await _resolve_member_or_401(db, raw_token)
+
+
+async def get_stream_member(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    token: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> Member:
+    """Allow ?token= fallback solely for SSE EventSource connections."""
+    raw_token: str | None = None
+    if credentials and credentials.scheme.lower() == "bearer":
+        raw_token = credentials.credentials
+    elif token:
+        raw_token = token
+    return await _resolve_member_or_401(db, raw_token)
 
 
 async def require_human(
